@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  EmailAuthProvider,
   User,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updatePassword,
 } from 'firebase/auth';
 import {
   collection,
@@ -30,7 +33,6 @@ import {
   RefreshCw,
   School,
   Settings,
-  Sparkles,
   UserCheck,
   UserCog,
   Users,
@@ -40,6 +42,7 @@ import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   OperationType,
   auth,
+  createNipAuthAccountAsAdmin,
   db,
   extractNipFromAuthEmail,
   googleProvider,
@@ -62,6 +65,7 @@ import {
   Gender,
   GradeRecord,
   GradingSettings,
+  LoginIdentifierLabel,
   PublicBranding,
   SUBJECT_OPTIONS,
   Semester,
@@ -91,7 +95,6 @@ import { TeachersView } from './components/TeachersView';
 import { SettingsView } from './components/SettingsView';
 import { JournalFormPayload, JournalsView } from './components/JournalsView';
 import { ReportsView } from './components/ReportsView';
-import { AssistantView } from './components/AssistantView';
 
 type TabKey =
   | 'dashboard'
@@ -99,7 +102,6 @@ type TabKey =
   | 'journals'
   | 'attendance'
   | 'reports'
-  | 'assistant'
   | 'students'
   | 'classes'
   | 'teachers'
@@ -123,7 +125,6 @@ const TAB_LABELS: Record<TabKey, string> = {
   journals: 'Jurnal Guru',
   attendance: 'Presensi',
   reports: 'Rekap & Laporan',
-  assistant: 'Asisten Guru',
   students: 'Data Siswa',
   classes: 'Data Kelas',
   teachers: 'Kelola Akun',
@@ -183,6 +184,9 @@ function MainApp() {
         const snap = await getDoc(doc(db, 'publicConfig', 'branding'));
         if (snap.exists()) {
           const raw = snap.data() as Partial<PublicBranding>;
+          const rawLabel = raw.loginIdentifierLabel;
+          const validLabel: LoginIdentifierLabel =
+            rawLabel === 'NIP' || rawLabel === 'NIY' ? rawLabel : 'NIP / NIY';
           setBranding({
             schoolName: raw.schoolName || DEFAULT_BRANDING.schoolName,
             academicYear: raw.academicYear || DEFAULT_BRANDING.academicYear,
@@ -190,6 +194,11 @@ function MainApp() {
             schoolLogoUrl: typeof raw.schoolLogoUrl === 'string' ? raw.schoolLogoUrl : '',
             footerText:
               typeof raw.footerText === 'string' ? raw.footerText : DEFAULT_BRANDING.footerText,
+            loginNipEnabled: raw.loginNipEnabled !== false,
+            loginAllowSelfRegister: raw.loginAllowSelfRegister !== false,
+            loginGoogleEnabled: raw.loginGoogleEnabled !== false,
+            loginIdentifierLabel: validLabel,
+            loginHelperNote: typeof raw.loginHelperNote === 'string' ? raw.loginHelperNote : '',
           });
         }
       } catch {
@@ -236,12 +245,21 @@ function MainApp() {
 
         if (settingsSnap.exists()) {
           const raw = settingsSnap.data() as Partial<GradingSettings>;
+          const validLabel: LoginIdentifierLabel =
+            raw.loginIdentifierLabel === 'NIP' || raw.loginIdentifierLabel === 'NIY'
+              ? raw.loginIdentifierLabel
+              : 'NIP / NIY';
           const merged: GradingSettings = {
             ...DEFAULT_SETTINGS,
             ...raw,
             schoolLogoUrl: typeof raw.schoolLogoUrl === 'string' ? raw.schoolLogoUrl : '',
             footerText:
               typeof raw.footerText === 'string' ? raw.footerText : DEFAULT_BRANDING.footerText,
+            loginNipEnabled: raw.loginNipEnabled !== false,
+            loginAllowSelfRegister: raw.loginAllowSelfRegister !== false,
+            loginGoogleEnabled: raw.loginGoogleEnabled !== false,
+            loginIdentifierLabel: validLabel,
+            loginHelperNote: typeof raw.loginHelperNote === 'string' ? raw.loginHelperNote : '',
           };
           setSettings(merged);
           setBranding({
@@ -250,6 +268,11 @@ function MainApp() {
             semester: merged.semester,
             schoolLogoUrl: merged.schoolLogoUrl,
             footerText: merged.footerText,
+            loginNipEnabled: merged.loginNipEnabled,
+            loginAllowSelfRegister: merged.loginAllowSelfRegister,
+            loginGoogleEnabled: merged.loginGoogleEnabled,
+            loginIdentifierLabel: merged.loginIdentifierLabel,
+            loginHelperNote: merged.loginHelperNote,
           });
         } else {
           setSettings(DEFAULT_SETTINGS);
@@ -2092,7 +2115,9 @@ function MainApp() {
   const handleSaveTeacherAccount = async (payload: {
     teacherId?: string;
     inviteId?: string;
+    authMode?: 'nip' | 'google';
     email?: string;
+    password?: string;
     fullName: string;
     nip: string;
     subject: string;
@@ -2101,6 +2126,60 @@ function MainApp() {
   }) => {
     if (!user) return;
     const batch = writeBatch(db);
+
+    if (!payload.teacherId && !payload.inviteId && payload.authMode === 'nip') {
+      if (!isValidNipIdentifier(payload.nip)) {
+        throw new Error('Format NIP / NIY tidak valid (3–30 karakter huruf, angka, titik, atau tanda hubung).');
+      }
+      if (!payload.password || payload.password.length < 6) {
+        throw new Error('Kata sandi minimal 6 karakter.');
+      }
+      let newUid = '';
+      try {
+        newUid = await createNipAuthAccountAsAdmin(payload.nip, payload.password);
+      } catch (authErr) {
+        const msg = parseFriendlyError(authErr);
+        showToast('error', msg);
+        throw new Error(msg);
+      }
+      const cleanNip = payload.nip.trim();
+      try {
+        await setDoc(doc(db, 'teachers', newUid), {
+          userId: newUid,
+          fullName: payload.fullName,
+          nip: cleanNip,
+          subject: payload.subject,
+          className: payload.className,
+          status: 'active',
+          approvedBy: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        setTeachers((prev) => [
+          ...prev.filter((t) => t.id !== newUid),
+          {
+            id: newUid,
+            userId: newUid,
+            fullName: payload.fullName,
+            nip: cleanNip,
+            subject: payload.subject,
+            className: payload.className,
+            status: 'active',
+            approvedBy: user.uid,
+          },
+        ]);
+        showToast('success', `Akun guru ${payload.fullName} berhasil dibuat dan siap digunakan untuk login.`);
+        return;
+      } catch (err) {
+        try {
+          handleFirestoreError(err, OperationType.WRITE, `teachers/${newUid}`);
+        } catch (wrapped) {
+          const msg = parseFriendlyError(wrapped);
+          showToast('error', msg);
+          throw new Error(msg);
+        }
+      }
+    }
 
     try {
       if (payload.teacherId) {
@@ -2265,13 +2344,65 @@ function MainApp() {
   const handleSaveAdminAccount = async (payload: {
     adminId?: string;
     inviteId?: string;
+    authMode?: 'nip' | 'google';
     email?: string;
+    password?: string;
     fullName: string;
     nip: string;
     status: 'active' | 'inactive' | 'pending';
   }) => {
     if (!user) return;
     const batch = writeBatch(db);
+
+    if (!payload.adminId && !payload.inviteId && payload.authMode === 'nip') {
+      if (!isValidNipIdentifier(payload.nip)) {
+        throw new Error('Format NIP / NIY tidak valid (3–30 karakter huruf, angka, titik, atau tanda hubung).');
+      }
+      if (!payload.password || payload.password.length < 6) {
+        throw new Error('Kata sandi minimal 6 karakter.');
+      }
+      let newUid = '';
+      try {
+        newUid = await createNipAuthAccountAsAdmin(payload.nip, payload.password);
+      } catch (authErr) {
+        const msg = parseFriendlyError(authErr);
+        showToast('error', msg);
+        throw new Error(msg);
+      }
+      const cleanNip = payload.nip.trim();
+      try {
+        await setDoc(doc(db, 'admins', newUid), {
+          userId: newUid,
+          fullName: payload.fullName,
+          nip: cleanNip,
+          status: 'active',
+          grantedBy: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        setAdmins((prev) => [
+          ...prev.filter((a) => a.id !== newUid),
+          {
+            id: newUid,
+            userId: newUid,
+            fullName: payload.fullName,
+            nip: cleanNip,
+            status: 'active',
+            grantedBy: user.uid,
+          },
+        ]);
+        showToast('success', `Akun admin ${payload.fullName} berhasil dibuat dan siap digunakan untuk login.`);
+        return;
+      } catch (err) {
+        try {
+          handleFirestoreError(err, OperationType.WRITE, `admins/${newUid}`);
+        } catch (wrapped) {
+          const msg = parseFriendlyError(wrapped);
+          showToast('error', msg);
+          throw new Error(msg);
+        }
+      }
+    }
 
     try {
       if (payload.adminId) {
@@ -2542,6 +2673,11 @@ function MainApp() {
         semester: next.semester,
         schoolLogoUrl: next.schoolLogoUrl,
         footerText: next.footerText,
+        loginNipEnabled: next.loginNipEnabled,
+        loginAllowSelfRegister: next.loginAllowSelfRegister,
+        loginGoogleEnabled: next.loginGoogleEnabled,
+        loginIdentifierLabel: next.loginIdentifierLabel,
+        loginHelperNote: next.loginHelperNote,
         updatedBy: user.uid,
         updatedAt: serverTimestamp(),
       });
@@ -2570,6 +2706,11 @@ function MainApp() {
         semester: next.semester,
         schoolLogoUrl: next.schoolLogoUrl,
         footerText: next.footerText,
+        loginNipEnabled: next.loginNipEnabled,
+        loginAllowSelfRegister: next.loginAllowSelfRegister,
+        loginGoogleEnabled: next.loginGoogleEnabled,
+        loginIdentifierLabel: next.loginIdentifierLabel,
+        loginHelperNote: next.loginHelperNote,
       });
       if (recalcMap.size > 0) {
         setGrades((prev) =>
@@ -2580,7 +2721,7 @@ function MainApp() {
         'success',
         recalcMap.size > 0
           ? `Pengaturan disimpan dan ${recalcMap.size} nilai rata-rata diperbarui.`
-          : 'Pengaturan sekolah, logo, footer, dan KKM berhasil disimpan.',
+          : 'Pengaturan sekolah, login NIP/NIY, logo, footer, dan KKM berhasil disimpan.',
       );
     } catch (err) {
       try {
@@ -2590,6 +2731,20 @@ function MainApp() {
         showToast('error', msg);
         throw new Error(msg);
       }
+    }
+  };
+
+  const handleChangePassword = async (currentPassword: string, newPassword: string) => {
+    if (!user || !user.email || !isNipAuthEmail(user.email)) {
+      throw new Error('Perubahan kata sandi hanya tersedia untuk akun NIP / NIY.');
+    }
+    try {
+      const credential = EmailAuthProvider.credential(user.email, currentPassword);
+      await reauthenticateWithCredential(user, credential);
+      await updatePassword(user, newPassword);
+      showToast('success', 'Kata sandi NIP / NIY berhasil diperbarui.');
+    } catch (err) {
+      throw new Error(parseFriendlyError(err));
     }
   };
 
@@ -2679,7 +2834,6 @@ function MainApp() {
     { key: 'journals', label: 'Jurnal Guru', icon: <BookText className="w-4 h-4" /> },
     { key: 'attendance', label: 'Presensi', icon: <UserCheck className="w-4 h-4" /> },
     { key: 'reports', label: 'Rekap & Laporan', icon: <BarChart3 className="w-4 h-4" /> },
-    { key: 'assistant', label: 'Asisten Guru', icon: <Sparkles className="w-4 h-4" /> },
     { key: 'students', label: 'Data Siswa', icon: <Users className="w-4 h-4" /> },
     { key: 'classes', label: 'Data Kelas', icon: <School className="w-4 h-4" /> },
     {
@@ -2958,24 +3112,10 @@ function MainApp() {
             />
           )}
 
-          {activeTab === 'assistant' && (
-            <AssistantView
-              students={students}
-              classes={classes}
-              subjects={subjects}
-              grades={grades}
-              journals={journals}
-              attendance={attendance}
-              settings={settings}
-              teacherName={displayName}
-              defaultClassName={teacherProfile?.className}
-              defaultSubject={teacherProfile?.subject}
-            />
-          )}
-
           {activeTab === 'teachers' && isAdmin && (
             <TeachersView
               currentUserId={user.uid}
+              identifierLabel={settings.loginIdentifierLabel || 'NIP / NIY'}
               classes={classes}
               subjects={subjects}
               teachers={teachers}
@@ -2994,7 +3134,17 @@ function MainApp() {
           )}
 
           {activeTab === 'settings' && isAdmin && (
-            <SettingsView settings={settings} onSaveSettings={handleSaveSettings} />
+            <SettingsView
+              settings={settings}
+              onSaveSettings={handleSaveSettings}
+              isNipAccount={isNipAuthEmail(user.email)}
+              currentAccountLabel={
+                isNipAuthEmail(user.email)
+                  ? `${settings.loginIdentifierLabel || 'NIP / NIY'} ${extractNipFromAuthEmail(user.email)}`
+                  : user.email || displayName
+              }
+              onChangePassword={handleChangePassword}
+            />
           )}
         </main>
       </div>

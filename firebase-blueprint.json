@@ -356,6 +356,28 @@
           "maxLength": 200,
           "description": "Teks footer yang ditampilkan pada halaman login dan bagian bawah aplikasi."
         },
+        "loginNipEnabled": {
+          "type": "boolean",
+          "description": "Apakah metode login NIP/NIY & kata sandi aktif di halaman login."
+        },
+        "loginAllowSelfRegister": {
+          "type": "boolean",
+          "description": "Apakah tab aktivasi akun NIP/NIY mandiri ditampilkan di halaman login."
+        },
+        "loginGoogleEnabled": {
+          "type": "boolean",
+          "description": "Apakah tombol masuk dengan Google ditampilkan di halaman login."
+        },
+        "loginIdentifierLabel": {
+          "type": "string",
+          "enum": ["NIP / NIY", "NIP", "NIY"],
+          "description": "Label identitas nomor pegawai yang ditampilkan di halaman login."
+        },
+        "loginHelperNote": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Catatan panduan singkat pada halaman login (opsional)."
+        },
         "kkm": {
           "type": "number",
           "description": "Kriteria Ketuntasan Minimal (0 - 100)."
@@ -440,6 +462,28 @@
           "type": "string",
           "maxLength": 200,
           "description": "Teks footer pada halaman login."
+        },
+        "loginNipEnabled": {
+          "type": "boolean",
+          "description": "Apakah metode login NIP/NIY & kata sandi aktif di halaman login."
+        },
+        "loginAllowSelfRegister": {
+          "type": "boolean",
+          "description": "Apakah tab aktivasi akun NIP/NIY mandiri ditampilkan di halaman login."
+        },
+        "loginGoogleEnabled": {
+          "type": "boolean",
+          "description": "Apakah tombol masuk dengan Google ditampilkan di halaman login."
+        },
+        "loginIdentifierLabel": {
+          "type": "string",
+          "enum": ["NIP / NIY", "NIP", "NIY"],
+          "description": "Label identitas nomor pegawai yang ditampilkan di halaman login."
+        },
+        "loginHelperNote": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Catatan panduan singkat pada halaman login (opsional)."
         },
         "updatedBy": {
           "type": "string",

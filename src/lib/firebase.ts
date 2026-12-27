@@ -1,5 +1,10 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { getApps, initializeApp } from 'firebase/app';
+import {
+  GoogleAuthProvider,
+  createUserWithEmailAndPassword,
+  getAuth,
+  signOut,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -52,6 +57,24 @@ export function isAllowedSessionUser(user: {
     return providers.some((p) => p.providerId === 'password');
   }
   return false;
+}
+
+const ADMIN_ACCOUNT_HELPER_APP = 'bukunilai-admin-account-helper';
+
+export async function createNipAuthAccountAsAdmin(
+  nip: string,
+  password: string,
+): Promise<string> {
+  const email = nipToAuthEmail(nip);
+  const existing = getApps().find((a) => a.name === ADMIN_ACCOUNT_HELPER_APP);
+  const helperApp = existing || initializeApp(firebaseConfig, ADMIN_ACCOUNT_HELPER_APP);
+  const helperAuth = getAuth(helperApp);
+  try {
+    const cred = await createUserWithEmailAndPassword(helperAuth, email, password);
+    return cred.user.uid;
+  } finally {
+    await signOut(helperAuth).catch(() => undefined);
+  }
 }
 
 export enum OperationType {
@@ -135,6 +158,9 @@ export function parseFriendlyError(err: unknown): string {
   }
   if (raw.includes('auth/too-many-requests')) {
     return 'Terlalu banyak percobaan login. Silakan tunggu beberapa menit sebelum mencoba kembali.';
+  }
+  if (raw.includes('auth/requires-recent-login')) {
+    return 'Demi keamanan, silakan keluar lalu masuk kembali sebelum mengubah kata sandi.';
   }
   if (raw.includes('auth/popup-closed-by-user')) {
     return 'Jendela login Google ditutup sebelum proses selesai.';

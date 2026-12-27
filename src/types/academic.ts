@@ -252,6 +252,9 @@ export interface GradeRecord {
 
 export const MAX_LOGO_LENGTH = 80000;
 export const MAX_FOOTER_LENGTH = 200;
+export const MAX_LOGIN_NOTE_LENGTH = 200;
+
+export type LoginIdentifierLabel = 'NIP / NIY' | 'NIP' | 'NIY';
 
 export interface PublicBranding {
   schoolName: string;
@@ -259,6 +262,11 @@ export interface PublicBranding {
   semester: Semester;
   schoolLogoUrl: string;
   footerText: string;
+  loginNipEnabled?: boolean;
+  loginAllowSelfRegister?: boolean;
+  loginGoogleEnabled?: boolean;
+  loginIdentifierLabel?: LoginIdentifierLabel;
+  loginHelperNote?: string;
   updatedBy?: string;
   updatedAt?: unknown;
 }
@@ -269,6 +277,11 @@ export interface GradingSettings {
   semester: Semester;
   schoolLogoUrl: string;
   footerText: string;
+  loginNipEnabled: boolean;
+  loginAllowSelfRegister: boolean;
+  loginGoogleEnabled: boolean;
+  loginIdentifierLabel: LoginIdentifierLabel;
+  loginHelperNote: string;
   kkm: number;
   useWeights: boolean;
   weightTugas: number;
@@ -285,6 +298,11 @@ export const DEFAULT_BRANDING: PublicBranding = {
   semester: 'Ganjil',
   schoolLogoUrl: '',
   footerText: '© 2026 SMA Negeri 1 Nusantara · Sistem Informasi Akademik Terpadu',
+  loginNipEnabled: true,
+  loginAllowSelfRegister: true,
+  loginGoogleEnabled: true,
+  loginIdentifierLabel: 'NIP / NIY',
+  loginHelperNote: '',
 };
 
 export const DEFAULT_SETTINGS: GradingSettings = {
@@ -293,6 +311,11 @@ export const DEFAULT_SETTINGS: GradingSettings = {
   semester: DEFAULT_BRANDING.semester,
   schoolLogoUrl: DEFAULT_BRANDING.schoolLogoUrl,
   footerText: DEFAULT_BRANDING.footerText,
+  loginNipEnabled: true,
+  loginAllowSelfRegister: true,
+  loginGoogleEnabled: true,
+  loginIdentifierLabel: 'NIP / NIY',
+  loginHelperNote: '',
   kkm: 75,
   useWeights: false,
   weightTugas: 20,

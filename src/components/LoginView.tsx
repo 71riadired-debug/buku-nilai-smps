@@ -48,7 +48,20 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
   const hasLogo = Boolean(branding.schoolLogoUrl && !logoError);
   const schoolName = branding.schoolName || 'BukuNilai';
+  const idLabel = branding.loginIdentifierLabel || 'NIP / NIY';
+  const nipEnabled = branding.loginNipEnabled !== false;
+  const allowSelfRegister = nipEnabled && branding.loginAllowSelfRegister !== false;
+  const googleEnabled = branding.loginGoogleEnabled !== false || !nipEnabled;
+  const loginHelperNote = (branding.loginHelperNote || '').trim();
+  const effectiveAuthMode: 'login' | 'register' = allowSelfRegister ? authMode : 'login';
   const displayedError = localError || error;
+
+  useEffect(() => {
+    if (!allowSelfRegister && authMode === 'register') {
+      setAuthMode('login');
+      setConfirmPassword('');
+    }
+  }, [allowSelfRegister, authMode]);
 
   const handleModeSwitch = (mode: 'login' | 'register') => {
     setAuthMode(mode);
@@ -63,7 +76,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
     const cleanedNip = nip.trim().replace(/\s+/g, '');
     if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,29}$/.test(cleanedNip)) {
       setLocalError(
-        'Masukkan NIP / NIY yang valid (3–30 karakter huruf, angka, titik, atau tanda hubung).',
+        `Masukkan ${idLabel} yang valid (3–30 karakter huruf, angka, titik, atau tanda hubung).`,
       );
       return;
     }
@@ -73,7 +86,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
       return;
     }
 
-    if (authMode === 'register') {
+    if (effectiveAuthMode === 'register') {
       if (password !== confirmPassword) {
         setLocalError('Konfirmasi kata sandi tidak sama dengan kata sandi yang dimasukkan.');
         return;
@@ -154,8 +167,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <div className="text-xs text-slate-300 mt-0.5">Admin dan Guru</div>
               </div>
               <div>
-                <div className="font-mono text-xl font-medium tabular-nums text-white">NIP / NIY</div>
-                <div className="text-xs text-slate-300 mt-0.5">&amp; akun Google</div>
+                <div className="font-mono text-xl font-medium tabular-nums text-white">{idLabel}</div>
+                <div className="text-xs text-slate-300 mt-0.5">
+                  {googleEnabled ? '& akun Google' : '& kata sandi'}
+                </div>
               </div>
             </div>
           </div>
@@ -221,7 +236,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
               Masuk ke {schoolName}
             </h2>
             <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
-              Gunakan NIP / NIY beserta kata sandi Anda, atau masuk melalui akun Google.
+              {nipEnabled && googleEnabled
+                ? `Gunakan ${idLabel} beserta kata sandi Anda, atau masuk melalui akun Google.`
+                : nipEnabled
+                  ? `Masukkan ${idLabel} beserta kata sandi Anda untuk mengakses ${schoolName}.`
+                  : `Pilih portal sesuai peran Anda dan masuk menggunakan akun Google terverifikasi.`}
             </p>
           </div>
 
@@ -261,180 +280,214 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </button>
           </div>
 
-          {/* Login / Aktivasi NIP/NIY switch */}
-          <div className="flex items-center justify-between border-b border-slate-200 mb-4">
-            <button
-              type="button"
-              onClick={() => handleModeSwitch('login')}
-              className={`pb-2.5 px-1 text-xs font-semibold border-b-2 transition-colors ${
-                authMode === 'login'
-                  ? 'border-[#1D4ED8] text-[#1D4ED8]'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Masuk NIP / NIY
-            </button>
-            <button
-              type="button"
-              onClick={() => handleModeSwitch('register')}
-              className={`pb-2.5 px-1 text-xs font-semibold border-b-2 transition-colors ${
-                authMode === 'register'
-                  ? 'border-[#1D4ED8] text-[#1D4ED8]'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Aktivasi Akun Baru
-            </button>
-          </div>
+          {nipEnabled && (
+            <>
+              {/* Login / Aktivasi switch */}
+              {allowSelfRegister && (
+                <div className="flex items-center justify-between border-b border-slate-200 mb-4">
+                  <button
+                    type="button"
+                    onClick={() => handleModeSwitch('login')}
+                    className={`pb-2.5 px-1 text-xs font-semibold border-b-2 transition-colors ${
+                      effectiveAuthMode === 'login'
+                        ? 'border-[#1D4ED8] text-[#1D4ED8]'
+                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Masuk {idLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleModeSwitch('register')}
+                    className={`pb-2.5 px-1 text-xs font-semibold border-b-2 transition-colors ${
+                      effectiveAuthMode === 'register'
+                        ? 'border-[#1D4ED8] text-[#1D4ED8]'
+                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Aktivasi Akun Baru
+                  </button>
+                </div>
+              )}
 
-          {displayedError && (
-            <div
-              role="alert"
-              className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed"
-            >
-              {displayedError}
+              {displayedError && (
+                <div
+                  role="alert"
+                  className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed"
+                >
+                  {displayedError}
+                </div>
+              )}
+
+              <form onSubmit={handleNipSubmit} className="space-y-3.5">
+                <div>
+                  <label
+                    htmlFor="login-nip"
+                    className="block text-xs font-medium text-slate-700 mb-1.5"
+                  >
+                    {idLabel}
+                  </label>
+                  <div className="relative">
+                    <IdCard className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="login-nip"
+                      type="text"
+                      autoComplete="username"
+                      required
+                      maxLength={35}
+                      value={nip}
+                      onChange={(e) => setNip(e.target.value)}
+                      placeholder="Contoh: 198501012010011001"
+                      className="w-full pl-9 pr-3.5 py-2.5 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="login-password"
+                    className="block text-xs font-medium text-slate-700 mb-1.5"
+                  >
+                    Kata Sandi
+                  </label>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete={
+                        effectiveAuthMode === 'login' ? 'current-password' : 'new-password'
+                      }
+                      required
+                      minLength={6}
+                      maxLength={128}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={
+                        effectiveAuthMode === 'login'
+                          ? 'Masukkan kata sandi'
+                          : 'Buat kata sandi (min. 6 karakter)'
+                      }
+                      className="w-full pl-9 pr-10 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      className="p-1.5 text-slate-400 hover:text-slate-600 absolute right-1.5 top-1/2 -translate-y-1/2 rounded"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {effectiveAuthMode === 'register' && (
+                  <div>
+                    <label
+                      htmlFor="login-password-confirm"
+                      className="block text-xs font-medium text-slate-700 mb-1.5"
+                    >
+                      Ulangi Kata Sandi
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="login-password-confirm"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        required
+                        minLength={6}
+                        maxLength={128}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Ketik ulang kata sandi"
+                        className="w-full pl-9 pr-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+                >
+                  {effectiveAuthMode === 'register' ? (
+                    <UserPlus className="w-4 h-4" />
+                  ) : (
+                    <IdCard className="w-4 h-4" />
+                  )}
+                  <span>
+                    {loading
+                      ? 'Memproses...'
+                      : effectiveAuthMode === 'register'
+                        ? `Aktifkan Akun ${idLabel}`
+                        : selectedPortal === 'admin'
+                          ? `Masuk Admin dengan ${idLabel}`
+                          : `Masuk Guru dengan ${idLabel}`}
+                  </span>
+                  {!loading && <ArrowRight className="w-4 h-4 opacity-80" />}
+                </button>
+              </form>
+
+              <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
+                {loginHelperNote
+                  ? loginHelperNote
+                  : effectiveAuthMode === 'register'
+                    ? `Setelah aktivasi ${idLabel}, Anda akan diminta melengkapi pengajuan akses untuk disetujui Administrator.`
+                    : allowSelfRegister
+                      ? `Belum pernah membuat kata sandi untuk ${idLabel} Anda? Pilih tab Aktivasi Akun Baru di atas.`
+                      : `Hubungi Administrator sekolah jika belum memiliki kata sandi ${idLabel}.`}
+              </p>
+            </>
+          )}
+
+          {!nipEnabled && (
+            <>
+              {displayedError && (
+                <div
+                  role="alert"
+                  className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed"
+                >
+                  {displayedError}
+                </div>
+              )}
+              {loginHelperNote && (
+                <p className="mb-4 text-xs text-slate-600 leading-relaxed">{loginHelperNote}</p>
+              )}
+            </>
+          )}
+
+          {nipEnabled && googleEnabled && (
+            <div className="my-5 flex items-center gap-3">
+              <div className="flex-1 h-px bg-slate-200" />
+              <span className="text-[11px] font-medium text-slate-400">atau</span>
+              <div className="flex-1 h-px bg-slate-200" />
             </div>
           )}
 
-          <form onSubmit={handleNipSubmit} className="space-y-3.5">
-            <div>
-              <label
-                htmlFor="login-nip"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
-              >
-                NIP / NIY
-              </label>
-              <div className="relative">
-                <IdCard className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  id="login-nip"
-                  type="text"
-                  autoComplete="username"
-                  required
-                  maxLength={35}
-                  value={nip}
-                  onChange={(e) => setNip(e.target.value)}
-                  placeholder="Contoh: 198501012010011001"
-                  className="w-full pl-9 pr-3.5 py-2.5 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="login-password"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
-              >
-                Kata Sandi
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
-                  required
-                  minLength={6}
-                  maxLength={128}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={
-                    authMode === 'login' ? 'Masukkan kata sandi' : 'Buat kata sandi (min. 6 karakter)'
-                  }
-                  className="w-full pl-9 pr-10 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                  className="p-1.5 text-slate-400 hover:text-slate-600 absolute right-1.5 top-1/2 -translate-y-1/2 rounded"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            {authMode === 'register' && (
-              <div>
-                <label
-                  htmlFor="login-password-confirm"
-                  className="block text-xs font-medium text-slate-700 mb-1.5"
-                >
-                  Ulangi Kata Sandi
-                </label>
-                <div className="relative">
-                  <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    id="login-password-confirm"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    required
-                    minLength={6}
-                    maxLength={128}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Ketik ulang kata sandi"
-                    className="w-full pl-9 pr-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
-                  />
-                </div>
-              </div>
-            )}
-
+          {googleEnabled && (
             <button
-              type="submit"
+              type="button"
+              onClick={onGoogleLogin}
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+              className="w-full flex items-center justify-center gap-3 py-2.5 px-5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
             >
-              {authMode === 'register' ? (
-                <UserPlus className="w-4 h-4" />
-              ) : (
-                <IdCard className="w-4 h-4" />
-              )}
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#FFFFFF"
+                  d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81z"
+                />
+              </svg>
               <span>
                 {loading
-                  ? 'Memproses...'
-                  : authMode === 'register'
-                    ? 'Aktifkan Akun NIP / NIY'
-                    : selectedPortal === 'admin'
-                      ? 'Masuk Admin dengan NIP / NIY'
-                      : 'Masuk Guru dengan NIP / NIY'}
+                  ? 'Menghubungkan...'
+                  : selectedPortal === 'admin'
+                    ? 'Masuk Admin dengan Google'
+                    : 'Masuk Guru dengan Google'}
               </span>
-              {!loading && <ArrowRight className="w-4 h-4 opacity-80" />}
             </button>
-          </form>
-
-          <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
-            {authMode === 'register'
-              ? 'Setelah aktivasi NIP / NIY, Anda akan diminta melengkapi pengajuan akses untuk disetujui Administrator.'
-              : 'Belum pernah membuat kata sandi untuk NIP / NIY Anda? Pilih tab Aktivasi Akun Baru di atas.'}
-          </p>
-
-          <div className="my-5 flex items-center gap-3">
-            <div className="flex-1 h-px bg-slate-200" />
-            <span className="text-[11px] font-medium text-slate-400">atau</span>
-            <div className="flex-1 h-px bg-slate-200" />
-          </div>
-
-          <button
-            type="button"
-            onClick={onGoogleLogin}
-            disabled={loading}
-            className="w-full flex items-center justify-center gap-3 py-2.5 px-5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
-          >
-            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="#FFFFFF"
-                d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81z"
-              />
-            </svg>
-            <span>
-              {loading
-                ? 'Menghubungkan...'
-                : selectedPortal === 'admin'
-                  ? 'Masuk Admin dengan Google'
-                  : 'Masuk Guru dengan Google'}
-            </span>
-          </button>
+          )}
 
           <footer className="mt-7 pt-5 border-t border-slate-100 space-y-1.5 text-xs text-slate-500">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-400">
