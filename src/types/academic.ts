@@ -480,6 +480,65 @@ export function exportAttendanceRecapCsv(
   URL.revokeObjectURL(url);
 }
 
+export interface ClassSummaryExportRow {
+  className: string;
+  homeroom: string;
+  studentCount: number;
+  gradedCount: number;
+  averageScore: number;
+  tuntasCount: number;
+  remedialCount: number;
+  attendancePct: number;
+  attendanceRecords: number;
+  journalCount: number;
+}
+
+export function exportClassSummaryCsv(
+  rows: ClassSummaryExportRow[],
+  filename: string,
+): void {
+  const headers = [
+    'No',
+    'Kelas',
+    'Wali Kelas',
+    'Jumlah Siswa',
+    'Data Nilai',
+    'Rata-rata Nilai',
+    'Tuntas',
+    'Remedial',
+    '% Hadir',
+    'Jurnal Guru',
+  ];
+  const lines = [
+    headers.map(csvEscape).join(','),
+    ...rows.map((r, idx) =>
+      [
+        idx + 1,
+        r.className,
+        r.homeroom || '—',
+        r.studentCount,
+        r.gradedCount,
+        r.gradedCount > 0 ? r.averageScore.toFixed(2) : '—',
+        r.tuntasCount,
+        r.remedialCount,
+        r.attendanceRecords > 0 ? r.attendancePct.toFixed(1) : '—',
+        r.journalCount,
+      ]
+        .map(csvEscape)
+        .join(','),
+    ),
+  ];
+  const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
 export function clampScore(val: number): number {
   if (!Number.isFinite(val)) return 0;
   return Math.round(Math.min(100, Math.max(0, val)) * 100) / 100;

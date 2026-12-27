@@ -1328,6 +1328,204 @@ export function buildAttendanceRecapExcelHtml(
 }
 
 // ==========================================
+// 5. REKAPITULASI & LAPORAN RINGKASAN KELAS
+// ==========================================
+
+export interface PrintableClassSummaryRow {
+  className: string;
+  homeroom: string;
+  studentCount: number;
+  gradedCount: number;
+  averageScore: number;
+  tuntasCount: number;
+  remedialCount: number;
+  attendancePct: number;
+  attendanceRecords: number;
+  journalCount: number;
+}
+
+function classSummaryBody(
+  rows: PrintableClassSummaryRow[],
+  settings: GradingSettings,
+  meta: { subjectLabel: string; periodLabel: string; semester: string },
+): string {
+  const rowsHtml = rows
+    .map(
+      (r, idx) => `
+      <tr>
+        <td class="center">${idx + 1}</td>
+        <td><strong>${escapeHtml(r.className)}</strong></td>
+        <td>${escapeHtml(r.homeroom || '—')}</td>
+        <td class="num">${r.studentCount}</td>
+        <td class="num">${r.gradedCount}</td>
+        <td class="num"><strong>${r.gradedCount > 0 ? escapeHtml(formatAverage(r.averageScore)) : '—'}</strong></td>
+        <td class="num">${r.tuntasCount}</td>
+        <td class="num">${r.remedialCount}</td>
+        <td class="num">${r.attendanceRecords > 0 ? `${r.attendancePct.toFixed(1)}%` : '—'}</td>
+        <td class="num">${r.journalCount}</td>
+      </tr>
+    `,
+    )
+    .join('');
+
+  const totalStudents = rows.reduce((a, r) => a + r.studentCount, 0);
+  const totalGraded = rows.reduce((a, r) => a + r.gradedCount, 0);
+  const totalTuntas = rows.reduce((a, r) => a + r.tuntasCount, 0);
+  const totalRemedial = rows.reduce((a, r) => a + r.remedialCount, 0);
+  const totalJournals = rows.reduce((a, r) => a + r.journalCount, 0);
+  const weightedAvgSum = rows.reduce((a, r) => a + r.averageScore * r.gradedCount, 0);
+  const avgAll = totalGraded > 0 ? weightedAvgSum / totalGraded : 0;
+
+  return `
+    ${renderLetterheadHtml(
+      settings,
+      `Laporan Ringkasan Kelas · ${meta.subjectLabel} · ${meta.periodLabel} · Semester ${meta.semester} · TA ${settings.academicYear}`,
+      [`KKM: ${settings.kkm}`, `Dicetak: ${formatIndoDate(getTodayIsoDate())}`],
+    )}
+
+    <table class="grid">
+      <thead>
+        <tr>
+          <th class="center" style="width:30px;">No</th>
+          <th>Kelas</th>
+          <th>Wali Kelas</th>
+          <th class="num">Siswa</th>
+          <th class="num">Data Nilai</th>
+          <th class="num">Rata-rata</th>
+          <th class="num">Tuntas</th>
+          <th class="num">Remedial</th>
+          <th class="num">% Hadir</th>
+          <th class="num">Jurnal</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+      ${
+        rows.length > 0
+          ? `<tfoot>
+              <tr>
+                <td colspan="3" style="text-align:right;">Total / Rata-rata Keseluruhan</td>
+                <td class="num">${totalStudents}</td>
+                <td class="num">${totalGraded}</td>
+                <td class="num">${totalGraded > 0 ? escapeHtml(formatAverage(avgAll)) : '—'}</td>
+                <td class="num">${totalTuntas}</td>
+                <td class="num">${totalRemedial}</td>
+                <td class="num">—</td>
+                <td class="num">${totalJournals}</td>
+              </tr>
+            </tfoot>`
+          : ''
+      }
+    </table>
+
+    ${renderSignaturesHtml(formatIndoDate(getTodayIsoDate()), '')}
+
+    ${settings.footerText ? `<div class="doc-footer">${escapeHtml(settings.footerText)}</div>` : ''}
+  `;
+}
+
+export function buildClassSummaryReportHtml(
+  rows: PrintableClassSummaryRow[],
+  settings: GradingSettings,
+  meta: { subjectLabel: string; periodLabel: string; semester: string },
+  includeToolbar = false,
+): string {
+  return wrapHtmlDocument(
+    `Laporan Ringkasan - ${settings.schoolName}`,
+    'landscape',
+    classSummaryBody(rows, settings, meta),
+    includeToolbar,
+  );
+}
+
+export function buildClassSummaryWordHtml(
+  rows: PrintableClassSummaryRow[],
+  settings: GradingSettings,
+  meta: { subjectLabel: string; periodLabel: string; semester: string },
+): string {
+  return wrapWordDocument(
+    `Laporan Ringkasan - ${settings.schoolName}`,
+    'landscape',
+    classSummaryBody(rows, settings, meta),
+  );
+}
+
+export function buildClassSummaryExcelHtml(
+  rows: PrintableClassSummaryRow[],
+  settings: GradingSettings,
+  meta: { subjectLabel: string; periodLabel: string; semester: string },
+): string {
+  const rowsHtml = rows
+    .map(
+      (r, idx) => `
+      <tr>
+        <td class="cell-num">${idx + 1}</td>
+        <td class="cell" x:str><b>${escapeExcelText(r.className)}</b></td>
+        <td class="cell" x:str>${escapeExcelText(r.homeroom || '—')}</td>
+        <td class="cell-num">${r.studentCount}</td>
+        <td class="cell-num">${r.gradedCount}</td>
+        <td class="${r.gradedCount > 0 ? 'cell-num-dec' : 'cell-center'}"><b>${r.gradedCount > 0 ? Number(r.averageScore.toFixed(2)) : '—'}</b></td>
+        <td class="cell-num">${r.tuntasCount}</td>
+        <td class="cell-num">${r.remedialCount}</td>
+        <td class="${r.attendanceRecords > 0 ? 'cell-num-dec' : 'cell-center'}">${r.attendanceRecords > 0 ? Number(r.attendancePct.toFixed(1)) : '—'}</td>
+        <td class="cell-num">${r.journalCount}</td>
+      </tr>
+    `,
+    )
+    .join('');
+
+  const totalStudents = rows.reduce((a, r) => a + r.studentCount, 0);
+  const totalGraded = rows.reduce((a, r) => a + r.gradedCount, 0);
+  const totalTuntas = rows.reduce((a, r) => a + r.tuntasCount, 0);
+  const totalRemedial = rows.reduce((a, r) => a + r.remedialCount, 0);
+  const totalJournals = rows.reduce((a, r) => a + r.journalCount, 0);
+  const weightedAvgSum = rows.reduce((a, r) => a + r.averageScore * r.gradedCount, 0);
+  const avgAll = totalGraded > 0 ? Number((weightedAvgSum / totalGraded).toFixed(2)) : 0;
+
+  const body = `
+    <table>
+      <tr><td class="title" colspan="10">${escapeExcelText(settings.schoolName)}</td></tr>
+      <tr><td class="subtitle" colspan="10">Laporan Ringkasan Kelas · ${escapeExcelText(meta.subjectLabel)} · ${escapeExcelText(meta.periodLabel)} · Semester ${escapeExcelText(meta.semester)} · TA ${escapeExcelText(settings.academicYear)}</td></tr>
+      <tr><td class="subtitle" colspan="10">KKM: ${escapeExcelText(settings.kkm)} · Dicetak: ${escapeExcelText(formatIndoDate(getTodayIsoDate()))}</td></tr>
+      <tr><td colspan="10" style="border:none;height:6px;"></td></tr>
+      <thead>
+        <tr>
+          <th class="hdr-center">No</th>
+          <th class="hdr">Kelas</th>
+          <th class="hdr">Wali Kelas</th>
+          <th class="hdr-right">Siswa</th>
+          <th class="hdr-right">Data Nilai</th>
+          <th class="hdr-right">Rata-rata</th>
+          <th class="hdr-right">Tuntas</th>
+          <th class="hdr-right">Remedial</th>
+          <th class="hdr-right">% Hadir</th>
+          <th class="hdr-right">Jurnal</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+        ${
+          rows.length > 0
+            ? `<tr>
+                <td class="summary" colspan="3" style="text-align:right;">Total / Rata-rata Keseluruhan</td>
+                <td class="summary" style="text-align:right;">${totalStudents}</td>
+                <td class="summary" style="text-align:right;">${totalGraded}</td>
+                <td class="summary-num">${avgAll}</td>
+                <td class="summary" style="text-align:right;">${totalTuntas}</td>
+                <td class="summary" style="text-align:right;">${totalRemedial}</td>
+                <td class="summary" style="text-align:center;">—</td>
+                <td class="summary" style="text-align:right;">${totalJournals}</td>
+              </tr>`
+            : ''
+        }
+      </tbody>
+      ${settings.footerText ? `<tr><td class="footer" colspan="10">${escapeExcelText(settings.footerText)}</td></tr>` : ''}
+    </table>
+  `;
+
+  return wrapExcelDocument(`Laporan Ringkasan - ${settings.schoolName}`, 'Ringkasan Kelas', body);
+}
+
+// ==========================================
 // PRINT & DOWNLOAD HELPERS
 // ==========================================
 

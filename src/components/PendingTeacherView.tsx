@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BookOpen, Clock, LogOut, RefreshCw, Send } from 'lucide-react';
+import { extractNipFromAuthEmail, isNipAuthEmail } from '../lib/firebase';
 import { CLASS_OPTIONS, SUBJECT_OPTIONS, TeacherRequestRecord } from '../types/academic';
 
 interface PendingTeacherViewProps {
@@ -26,8 +27,12 @@ export const PendingTeacherView: React.FC<PendingTeacherViewProps> = ({
   onLogout,
   submitting,
 }) => {
+  const isNipAccount = isNipAuthEmail(userEmail);
+  const accountNip = isNipAccount ? extractNipFromAuthEmail(userEmail) : '';
+  const accountDisplay = isNipAccount ? `NIP/NIY ${accountNip}` : userEmail;
+
   const [fullName, setFullName] = useState(existingRequest?.fullName || userDisplayName || '');
-  const [nip, setNip] = useState(existingRequest?.nip || '');
+  const [nip, setNip] = useState(existingRequest?.nip || accountNip || '');
   const [subject, setSubject] = useState(existingRequest?.subject || SUBJECT_OPTIONS[0]);
   const [className, setClassName] = useState(existingRequest?.className || CLASS_OPTIONS[0]);
   const [formError, setFormError] = useState<string | null>(null);
@@ -87,8 +92,14 @@ export const PendingTeacherView: React.FC<PendingTeacherViewProps> = ({
 
               <dl className="divide-y divide-slate-100 border-y border-slate-200 mb-6 text-sm">
                 <div className="py-3 flex items-center justify-between gap-4">
-                  <dt className="text-slate-500">Email</dt>
-                  <dd className="text-slate-900 font-medium truncate">{existingRequest.email}</dd>
+                  <dt className="text-slate-500">
+                    {isNipAuthEmail(existingRequest.email) ? 'NIP / NIY' : 'Email'}
+                  </dt>
+                  <dd className="text-slate-900 font-medium truncate font-mono">
+                    {isNipAuthEmail(existingRequest.email)
+                      ? extractNipFromAuthEmail(existingRequest.email)
+                      : existingRequest.email}
+                  </dd>
                 </div>
                 <div className="py-3 flex items-center justify-between gap-4">
                   <dt className="text-slate-500">Nama Lengkap</dt>
@@ -132,7 +143,7 @@ export const PendingTeacherView: React.FC<PendingTeacherViewProps> = ({
                 Permintaan Akses Belum Disetujui
               </h1>
               <p className="text-sm text-slate-600 leading-relaxed mb-6">
-                Pengajuan akun guru untuk <span className="font-medium text-slate-900">{userEmail}</span>{' '}
+                Pengajuan akun guru untuk <span className="font-medium text-slate-900">{accountDisplay}</span>{' '}
                 ditolak oleh Administrator. Silakan hubungi admin sekolah untuk informasi lebih
                 lanjut.
               </p>
@@ -150,7 +161,7 @@ export const PendingTeacherView: React.FC<PendingTeacherViewProps> = ({
                 Ajukan Akses Guru
               </h1>
               <p className="text-sm text-slate-600 leading-relaxed mb-6">
-                Akun <span className="font-medium text-slate-900">{userEmail}</span> belum terdaftar
+                Akun <span className="font-medium text-slate-900">{accountDisplay}</span> belum terdaftar
                 sebagai guru aktif atau admin. Lengkapi formulir berikut agar Administrator dapat
                 menyetujui akses Anda.
               </p>

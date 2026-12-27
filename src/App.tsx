@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  User,
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
 import {
   collection,
   doc,
@@ -13,6 +20,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {
+  BarChart3,
   BookOpen,
   BookText,
   ClipboardList,
@@ -22,6 +30,7 @@ import {
   RefreshCw,
   School,
   Settings,
+  Sparkles,
   UserCheck,
   UserCog,
   Users,
@@ -32,8 +41,13 @@ import {
   OperationType,
   auth,
   db,
+  extractNipFromAuthEmail,
   googleProvider,
   handleFirestoreError,
+  isAllowedSessionUser,
+  isNipAuthEmail,
+  isValidNipIdentifier,
+  nipToAuthEmail,
   parseFriendlyError,
   testConnection,
 } from './lib/firebase';
@@ -76,12 +90,16 @@ import { AttendanceSaveItem, AttendanceView } from './components/AttendanceView'
 import { TeachersView } from './components/TeachersView';
 import { SettingsView } from './components/SettingsView';
 import { JournalFormPayload, JournalsView } from './components/JournalsView';
+import { ReportsView } from './components/ReportsView';
+import { AssistantView } from './components/AssistantView';
 
 type TabKey =
   | 'dashboard'
   | 'grades'
   | 'journals'
   | 'attendance'
+  | 'reports'
+  | 'assistant'
   | 'students'
   | 'classes'
   | 'teachers'
@@ -104,6 +122,8 @@ const TAB_LABELS: Record<TabKey, string> = {
   grades: 'Input Nilai',
   journals: 'Jurnal Guru',
   attendance: 'Presensi',
+  reports: 'Rekap & Laporan',
+  assistant: 'Asisten Guru',
   students: 'Data Siswa',
   classes: 'Data Kelas',
   teachers: 'Kelola Akun',
@@ -393,12 +413,15 @@ function MainApp() {
 
   const resolveUserRole = useCallback(
     async (firebaseUser: User) => {
-      if (!firebaseUser.emailVerified) {
+      if (!isAllowedSessionUser(firebaseUser)) {
         setRole('unverified');
         return;
       }
 
-      if (firebaseUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
+      if (
+        firebaseUser.emailVerified &&
+        firebaseUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()
+      ) {
         setRole('admin');
         setTeacherProfile(null);
         setTeacherRequest(null);
@@ -422,8 +445,8 @@ function MainApp() {
         // Not an admin, continue resolving invites / teacher status
       }
 
-      // Check pre-registered admin invite for automatic claim on first login
-      if (firebaseUser.email) {
+      // Check pre-registered admin invite for automatic claim on first login (Google verified only)
+      if (firebaseUser.emailVerified && firebaseUser.email) {
         const emailKey = toEmailKey(firebaseUser.email);
         try {
           const adminInviteSnap = await getDoc(doc(db, 'adminInvites', emailKey));
@@ -476,8 +499,8 @@ function MainApp() {
         // Continue to teacher invite / request check
       }
 
-      // Check pre-registered teacher invite for automatic claim on first login
-      if (firebaseUser.email) {
+      // Check pre-registered teacher invite for automatic claim on first login (Google verified only)
+      if (firebaseUser.emailVerified && firebaseUser.email) {
         const emailKey = toEmailKey(firebaseUser.email);
         try {
           const teacherInviteSnap = await getDoc(doc(db, 'teacherInvites', emailKey));
@@ -588,6 +611,49 @@ function MainApp() {
           }
         }
       }
+    } catch (err) {
+      setAuthError(parseFriendlyError(err));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleNipLogin = async (nip: string, password: string) => {
+    setAuthError(null);
+    if (!isValidNipIdentifier(nip)) {
+      setAuthError('Format NIP / NIY tidak valid (3–30 karakter huruf, angka, titik, atau tanda hubung).');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const authEmail = nipToAuthEmail(nip);
+      const cred = await signInWithEmailAndPassword(auth, authEmail, password);
+      if (selectedPortal === 'admin') {
+        const adminSnap = await getDoc(doc(db, 'admins', cred.user.uid)).catch(() => null);
+        if (!adminSnap || !adminSnap.exists()) {
+          setAuthError(
+            'Akun NIP / NIY ini belum terdaftar sebagai Administrator. Anda diarahkan sesuai peran akun Anda.',
+          );
+        }
+      }
+    } catch (err) {
+      setAuthError(parseFriendlyError(err));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleNipRegister = async (nip: string, password: string) => {
+    setAuthError(null);
+    if (!isValidNipIdentifier(nip)) {
+      setAuthError('Format NIP / NIY tidak valid (3–30 karakter huruf, angka, titik, atau tanda hubung).');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const authEmail = nipToAuthEmail(nip);
+      await createUserWithEmailAndPassword(auth, authEmail, password);
+      showToast('success', 'Akun NIP / NIY berhasil diaktifkan. Silakan ajukan akses ke Admin.');
     } catch (err) {
       setAuthError(parseFriendlyError(err));
     } finally {
@@ -1961,6 +2027,49 @@ function MainApp() {
     }
   };
 
+  const handleApproveRequestAsAdmin = async (req: TeacherRequestRecord) => {
+    if (!user) return;
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'admins', req.userId), {
+      userId: req.userId,
+      fullName: req.fullName,
+      nip: req.nip,
+      status: 'active',
+      grantedBy: user.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'teacherRequests', req.id), {
+      status: 'approved',
+      updatedAt: serverTimestamp(),
+    });
+
+    try {
+      await batch.commit();
+      setTeacherRequests((prev) =>
+        prev.map((r) => (r.id === req.id ? { ...r, status: 'approved' } : r)),
+      );
+      setAdmins((prev) => [
+        ...prev.filter((a) => a.id !== req.userId),
+        {
+          id: req.userId,
+          userId: req.userId,
+          fullName: req.fullName,
+          nip: req.nip,
+          status: 'active',
+          grantedBy: user.uid,
+        },
+      ]);
+      showToast('success', `${req.fullName} telah disetujui sebagai Administrator aktif.`);
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.WRITE, `admins/${req.userId}`);
+      } catch (wrapped) {
+        showToast('error', parseFriendlyError(wrapped));
+      }
+    }
+  };
+
   const handleRejectRequest = async (req: TeacherRequestRecord) => {
     try {
       await updateDoc(doc(db, 'teacherRequests', req.id), {
@@ -2502,6 +2611,8 @@ function MainApp() {
         selectedPortal={selectedPortal}
         onSelectPortal={setSelectedPortal}
         onGoogleLogin={handleGoogleLogin}
+        onNipLogin={handleNipLogin}
+        onNipRegister={handleNipRegister}
         loading={authLoading}
         error={authError}
       />
@@ -2567,6 +2678,8 @@ function MainApp() {
     { key: 'grades', label: 'Input Nilai', icon: <ClipboardList className="w-4 h-4" /> },
     { key: 'journals', label: 'Jurnal Guru', icon: <BookText className="w-4 h-4" /> },
     { key: 'attendance', label: 'Presensi', icon: <UserCheck className="w-4 h-4" /> },
+    { key: 'reports', label: 'Rekap & Laporan', icon: <BarChart3 className="w-4 h-4" /> },
+    { key: 'assistant', label: 'Asisten Guru', icon: <Sparkles className="w-4 h-4" /> },
     { key: 'students', label: 'Data Siswa', icon: <Users className="w-4 h-4" /> },
     { key: 'classes', label: 'Data Kelas', icon: <School className="w-4 h-4" /> },
     {
@@ -2584,9 +2697,13 @@ function MainApp() {
   ];
 
   const visibleNavItems = navItems.filter((item) => !item.adminOnly || isAdmin);
+  const currentAdminProfile = isAdmin ? admins.find((a) => a.userId === user.uid) : undefined;
+  const nipFallbackLabel = isNipAuthEmail(user.email)
+    ? `NIP ${extractNipFromAuthEmail(user.email)}`
+    : '';
   const displayName = isAdmin
-    ? user.displayName || 'Administrator'
-    : teacherProfile?.fullName || user.displayName || 'Guru Pengajar';
+    ? currentAdminProfile?.fullName || user.displayName || nipFallbackLabel || 'Administrator'
+    : teacherProfile?.fullName || user.displayName || nipFallbackLabel || 'Guru Pengajar';
   const roleLabel = isAdmin ? 'Administrator' : 'Guru Pengajar';
   const initials = displayName
     .split(/\s+/)
@@ -2828,6 +2945,34 @@ function MainApp() {
             />
           )}
 
+          {activeTab === 'reports' && (
+            <ReportsView
+              students={students}
+              classes={classes}
+              subjects={subjects}
+              grades={grades}
+              attendance={attendance}
+              journals={journals}
+              settings={settings}
+              defaultTeacherName={displayName}
+            />
+          )}
+
+          {activeTab === 'assistant' && (
+            <AssistantView
+              students={students}
+              classes={classes}
+              subjects={subjects}
+              grades={grades}
+              journals={journals}
+              attendance={attendance}
+              settings={settings}
+              teacherName={displayName}
+              defaultClassName={teacherProfile?.className}
+              defaultSubject={teacherProfile?.subject}
+            />
+          )}
+
           {activeTab === 'teachers' && isAdmin && (
             <TeachersView
               currentUserId={user.uid}
@@ -2839,6 +2984,7 @@ function MainApp() {
               adminInvites={adminInvites}
               requests={teacherRequests}
               onApproveRequest={handleApproveRequest}
+              onApproveRequestAsAdmin={handleApproveRequestAsAdmin}
               onRejectRequest={handleRejectRequest}
               onSaveTeacherAccount={handleSaveTeacherAccount}
               onDeleteTeacherAccount={handleDeleteTeacherAccount}

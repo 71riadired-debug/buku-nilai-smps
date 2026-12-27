@@ -11,6 +11,48 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = '71riadi.red@gmail.com';
+export const NIP_AUTH_DOMAIN = 'nip.bukunilai.app';
+
+export function normalizeNipIdentifier(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\s+/g, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '')
+    .toLowerCase();
+}
+
+export function isValidNipIdentifier(raw: string): boolean {
+  const normalized = normalizeNipIdentifier(raw);
+  return /^[a-z0-9][a-z0-9._-]{2,29}$/.test(normalized);
+}
+
+export function nipToAuthEmail(raw: string): string {
+  return `${normalizeNipIdentifier(raw)}@${NIP_AUTH_DOMAIN}`;
+}
+
+export function isNipAuthEmail(email?: string | null): boolean {
+  return Boolean(email && email.toLowerCase().endsWith(`@${NIP_AUTH_DOMAIN}`));
+}
+
+export function extractNipFromAuthEmail(email?: string | null): string {
+  if (!email) return '';
+  const lower = email.toLowerCase();
+  const suffix = `@${NIP_AUTH_DOMAIN}`;
+  return lower.endsWith(suffix) ? email.slice(0, -suffix.length) : email;
+}
+
+export function isAllowedSessionUser(user: {
+  email?: string | null;
+  emailVerified?: boolean;
+  providerData?: { providerId: string }[];
+}): boolean {
+  if (user.emailVerified === true) return true;
+  if (isNipAuthEmail(user.email)) {
+    const providers = user.providerData || [];
+    return providers.some((p) => p.providerId === 'password');
+  }
+  return false;
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -71,6 +113,28 @@ export function parseFriendlyError(err: unknown): string {
   }
   if (raw.includes('Missing or insufficient permissions') || raw.includes('PERMISSION_DENIED')) {
     return 'Akses ditolak. Pastikan akun Anda memiliki izin yang sesuai dan telah disetujui Administrator.';
+  }
+  if (raw.includes('auth/operation-not-allowed')) {
+    return 'Login NIP / NIY dengan kata sandi belum diaktifkan di Firebase Console. Buka Firebase Console > Authentication > Sign-in method lalu aktifkan Email/Password.';
+  }
+  if (
+    raw.includes('auth/invalid-credential') ||
+    raw.includes('auth/user-not-found') ||
+    raw.includes('auth/wrong-password')
+  ) {
+    return 'NIP / NIY atau kata sandi tidak sesuai. Pastikan akun sudah diaktifkan dan periksa kembali data Anda.';
+  }
+  if (raw.includes('auth/email-already-in-use')) {
+    return 'NIP / NIY ini sudah terdaftar. Silakan pindah ke tab Masuk menggunakan kata sandi Anda.';
+  }
+  if (raw.includes('auth/weak-password')) {
+    return 'Kata sandi terlalu pendek. Gunakan minimal 6 karakter.';
+  }
+  if (raw.includes('auth/invalid-email')) {
+    return 'Format NIP / NIY tidak valid. Gunakan huruf, angka, titik, atau tanda hubung (3–30 karakter).';
+  }
+  if (raw.includes('auth/too-many-requests')) {
+    return 'Terlalu banyak percobaan login. Silakan tunggu beberapa menit sebelum mencoba kembali.';
   }
   if (raw.includes('auth/popup-closed-by-user')) {
     return 'Jendela login Google ditutup sebelum proses selesai.';

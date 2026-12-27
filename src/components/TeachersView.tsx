@@ -9,7 +9,11 @@ import {
   UserMinus,
   X,
 } from 'lucide-react';
-import { BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
+import {
+  BOOTSTRAPPED_ADMIN_EMAIL,
+  extractNipFromAuthEmail,
+  isNipAuthEmail,
+} from '../lib/firebase';
 import {
   AdminInviteRecord,
   AdminProfile,
@@ -35,6 +39,7 @@ interface TeachersViewProps {
   adminInvites: AdminInviteRecord[];
   requests: TeacherRequestRecord[];
   onApproveRequest: (req: TeacherRequestRecord) => Promise<void>;
+  onApproveRequestAsAdmin: (req: TeacherRequestRecord) => Promise<void>;
   onRejectRequest: (req: TeacherRequestRecord) => Promise<void>;
   onSaveTeacherAccount: (payload: {
     teacherId?: string;
@@ -70,6 +75,7 @@ export const TeachersView: React.FC<TeachersViewProps> = ({
   adminInvites,
   requests,
   onApproveRequest,
+  onApproveRequestAsAdmin,
   onRejectRequest,
   onSaveTeacherAccount,
   onDeleteTeacherAccount,
@@ -691,61 +697,76 @@ export const TeachersView: React.FC<TeachersViewProps> = ({
               Pengajuan Akses Guru Baru
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Guru yang masuk menggunakan Google tanpa undangan akan muncul di sini untuk disetujui
-              atau ditolak.
+              Guru atau calon admin yang masuk menggunakan NIP / NIY atau Google tanpa undangan
+              akan muncul di sini untuk disetujui atau ditolak.
             </p>
           </div>
 
           {pendingRequests.length === 0 ? (
             <div className="p-10 text-center text-sm text-slate-500">
-              Tidak ada pengajuan akses guru yang menunggu persetujuan saat ini.
+              Tidak ada pengajuan akses yang menunggu persetujuan saat ini.
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {pendingRequests.map((req) => (
-                <div
-                  key={req.id}
-                  className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-900">{req.fullName}</div>
-                    <div className="text-xs text-slate-600 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span>{req.email}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{req.subject}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>Kelas {req.className}</span>
-                      {req.nip && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono">NIP {req.nip}</span>
-                        </>
-                      )}
+              {pendingRequests.map((req) => {
+                const isNipReq = isNipAuthEmail(req.email);
+                const reqAccountLabel = isNipReq
+                  ? `NIP/NIY ${extractNipFromAuthEmail(req.email)}`
+                  : req.email;
+                return (
+                  <div
+                    key={req.id}
+                    className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900">{req.fullName}</div>
+                      <div className="text-xs text-slate-600 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className={isNipReq ? 'font-mono' : ''}>{reqAccountLabel}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{req.subject}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>Kelas {req.className}</span>
+                        {req.nip && !isNipReq && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono">NIP {req.nip}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyId === req.id}
+                        onClick={() => runAction(req.id, () => onApproveRequest(req))}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        Setujui Guru
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === req.id}
+                        onClick={() => runAction(req.id, () => onApproveRequestAsAdmin(req))}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        Jadikan Admin
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === req.id}
+                        onClick={() => runAction(req.id, () => onRejectRequest(req))}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-red-700 bg-white border border-red-200 hover:bg-red-50 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        Tolak
+                      </button>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={busyId === req.id}
-                      onClick={() => runAction(req.id, () => onApproveRequest(req))}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      Setujui
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === req.id}
-                      onClick={() => runAction(req.id, () => onRejectRequest(req))}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-red-700 bg-white border border-red-200 hover:bg-red-50 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      Tolak
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

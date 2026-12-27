@@ -13,8 +13,19 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerified() {
+    function isGoogleVerified() {
       return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isNipPasswordAuth() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email is string
+        && request.auth.token.email.matches('^[a-z0-9][a-z0-9._\\-]{2,29}@nip\\.bukunilai\\.app$');
+    }
+
+    function isVerified() {
+      return isGoogleVerified() || isNipPasswordAuth();
     }
 
     function isValidId(id) {
@@ -34,7 +45,7 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerified() && request.auth.token.email == '71riadi.red@gmail.com';
+      return isGoogleVerified() && request.auth.token.email == '71riadi.red@gmail.com';
     }
 
     function isAdmin() {
@@ -319,7 +330,8 @@ service cloud.firestore {
         && (
           (incoming().grantedBy == request.auth.uid && isAdmin())
           ||
-          (isOwner(userId)
+          (isGoogleVerified()
+            && isOwner(userId)
             && incoming().status == 'active'
             && isValidId(incoming().grantedBy)
             && exists(/databases/$(database)/documents/adminInvites/$(incoming().grantedBy))
@@ -352,7 +364,8 @@ service cloud.firestore {
         && (
           (incoming().approvedBy == request.auth.uid && isAdmin())
           ||
-          (isOwner(teacherId)
+          (isGoogleVerified()
+            && isOwner(teacherId)
             && incoming().status == 'active'
             && isValidId(incoming().approvedBy)
             && exists(/databases/$(database)/documents/teacherInvites/$(incoming().approvedBy))
@@ -534,7 +547,7 @@ service cloud.firestore {
     // 8. Admin Invites (pre-registered admin emails, PII isolated to Admin or exact matching verified email)
     match /adminInvites/{inviteId} {
       allow get: if isVerified() && isValidId(inviteId) && (
-        isAdmin() || resource.data.email == request.auth.token.email.lower()
+        isAdmin() || (isGoogleVerified() && resource.data.email == request.auth.token.email.lower())
       );
       allow list: if isAdmin();
       allow create: if isVerified()
@@ -555,7 +568,8 @@ service cloud.firestore {
           (isAdmin()
             && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'nip', 'status', 'claimedUid', 'updatedAt']))
           ||
-          (existing().status == 'pending'
+          (isGoogleVerified()
+            && existing().status == 'pending'
             && existing().email == request.auth.token.email.lower()
             && incoming().status == 'claimed'
             && incoming().claimedUid == request.auth.uid
@@ -568,7 +582,7 @@ service cloud.firestore {
     // 9. Teacher Invites (pre-registered teacher emails, PII isolated to Admin or exact matching verified email)
     match /teacherInvites/{inviteId} {
       allow get: if isVerified() && isValidId(inviteId) && (
-        isAdmin() || resource.data.email == request.auth.token.email.lower()
+        isAdmin() || (isGoogleVerified() && resource.data.email == request.auth.token.email.lower())
       );
       allow list: if isAdmin();
       allow create: if isVerified()
@@ -589,7 +603,8 @@ service cloud.firestore {
           (isAdmin()
             && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'nip', 'subject', 'className', 'status', 'claimedUid', 'updatedAt']))
           ||
-          (existing().status == 'pending'
+          (isGoogleVerified()
+            && existing().status == 'pending'
             && existing().email == request.auth.token.email.lower()
             && incoming().status == 'claimed'
             && incoming().claimedUid == request.auth.uid

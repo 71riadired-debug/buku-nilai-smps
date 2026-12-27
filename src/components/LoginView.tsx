@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, ShieldCheck, GraduationCap, ArrowRight } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  IdCard,
+  KeyRound,
+  ShieldCheck,
+  UserPlus,
+} from 'lucide-react';
 import { PublicBranding } from '../types/academic';
 
 interface LoginViewProps {
@@ -7,6 +17,8 @@ interface LoginViewProps {
   selectedPortal: 'admin' | 'teacher';
   onSelectPortal: (portal: 'admin' | 'teacher') => void;
   onGoogleLogin: () => Promise<void>;
+  onNipLogin: (nip: string, password: string) => Promise<void>;
+  onNipRegister: (nip: string, password: string) => Promise<void>;
   loading: boolean;
   error: string | null;
 }
@@ -16,11 +28,19 @@ export const LoginView: React.FC<LoginViewProps> = ({
   selectedPortal,
   onSelectPortal,
   onGoogleLogin,
+  onNipLogin,
+  onNipRegister,
   loading,
   error,
 }) => {
   const [imgError, setImgError] = useState(false);
   const [logoError, setLogoError] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [nip, setNip] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
     setLogoError(false);
@@ -28,6 +48,42 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
   const hasLogo = Boolean(branding.schoolLogoUrl && !logoError);
   const schoolName = branding.schoolName || 'BukuNilai';
+  const displayedError = localError || error;
+
+  const handleModeSwitch = (mode: 'login' | 'register') => {
+    setAuthMode(mode);
+    setLocalError(null);
+    setConfirmPassword('');
+  };
+
+  const handleNipSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLocalError(null);
+
+    const cleanedNip = nip.trim().replace(/\s+/g, '');
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,29}$/.test(cleanedNip)) {
+      setLocalError(
+        'Masukkan NIP / NIY yang valid (3–30 karakter huruf, angka, titik, atau tanda hubung).',
+      );
+      return;
+    }
+
+    if (password.length < 6) {
+      setLocalError('Kata sandi minimal 6 karakter.');
+      return;
+    }
+
+    if (authMode === 'register') {
+      if (password !== confirmPassword) {
+        setLocalError('Konfirmasi kata sandi tidak sama dengan kata sandi yang dimasukkan.');
+        return;
+      }
+      await onNipRegister(cleanedNip, password);
+      return;
+    }
+
+    await onNipLogin(cleanedNip, password);
+  };
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] grid grid-cols-1 lg:grid-cols-12 items-stretch">
@@ -98,8 +154,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <div className="text-xs text-slate-300 mt-0.5">Admin dan Guru</div>
               </div>
               <div>
-                <div className="font-mono text-xl font-medium tabular-nums text-white">Otomatis</div>
-                <div className="text-xs text-slate-300 mt-0.5">Jumlah &amp; rata-rata</div>
+                <div className="font-mono text-xl font-medium tabular-nums text-white">NIP / NIY</div>
+                <div className="text-xs text-slate-300 mt-0.5">&amp; akun Google</div>
               </div>
             </div>
           </div>
@@ -107,9 +163,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
       </div>
 
       {/* Right login form panel */}
-      <div className="lg:col-span-6 flex items-center justify-center p-6 sm:p-12 lg:p-16 bg-white">
+      <div className="lg:col-span-6 flex items-center justify-center p-6 sm:p-10 lg:p-14 bg-white">
         <div className="w-full max-w-md">
-          <div className="flex lg:hidden items-center gap-3 text-slate-900 mb-8 min-w-0">
+          <div className="flex lg:hidden items-center gap-3 text-slate-900 mb-6 min-w-0">
             <span
               className={`w-10 h-10 rounded-lg flex items-center justify-center overflow-hidden shrink-0 ${
                 hasLogo ? 'bg-white border border-slate-200' : 'bg-[#0F172A]'
@@ -137,8 +193,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </div>
           </div>
 
-          <div className="mb-8">
-            <div className="hidden lg:flex items-center gap-3 mb-5 min-w-0">
+          <div className="mb-6">
+            <div className="hidden lg:flex items-center gap-3 mb-4 min-w-0">
               <span
                 className={`w-10 h-10 rounded-lg flex items-center justify-center overflow-hidden shrink-0 ${
                   hasLogo ? 'bg-slate-50 border border-slate-200' : 'bg-[#0F172A]'
@@ -164,23 +220,23 @@ export const LoginView: React.FC<LoginViewProps> = ({
             <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
               Masuk ke {schoolName}
             </h2>
-            <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-              Pilih portal sesuai peran Anda dan lanjutkan menggunakan akun Google terverifikasi.
+            <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
+              Gunakan NIP / NIY beserta kata sandi Anda, atau masuk melalui akun Google.
             </p>
           </div>
 
-          {/* Portal selector tabs (interactive buttons) */}
+          {/* Portal selector tabs */}
           <div
             role="tablist"
             aria-label="Pilih peran login"
-            className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg mb-6"
+            className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg mb-5"
           >
             <button
               type="button"
               role="tab"
               aria-selected={selectedPortal === 'admin'}
               onClick={() => onSelectPortal('admin')}
-              className={`flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+              className={`flex items-center justify-center gap-2 py-2 px-4 text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
                 selectedPortal === 'admin'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
@@ -194,7 +250,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               role="tab"
               aria-selected={selectedPortal === 'teacher'}
               onClick={() => onSelectPortal('teacher')}
-              className={`flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+              className={`flex items-center justify-center gap-2 py-2 px-4 text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
                 selectedPortal === 'teacher'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
@@ -205,41 +261,165 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </button>
           </div>
 
-          {/* Portal description */}
-          <div className="py-4 border-y border-slate-200 mb-6">
-            {selectedPortal === 'admin' ? (
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">Portal Administrator</h3>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Kelola akun guru &amp; admin, data seluruh siswa, pengaturan KKM serta bobot
-                  penilaian, dan seluruh rekap nilai sekolah.
-                </p>
-              </div>
-            ) : (
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">Portal Guru Pengajar</h3>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Input dan perbarui nilai Tugas, Ulangan Harian, Mid, dan Asesmen. Akun guru baru
-                  dapat mengajukan akses untuk disetujui Admin.
-                </p>
-              </div>
-            )}
+          {/* Login / Aktivasi NIP/NIY switch */}
+          <div className="flex items-center justify-between border-b border-slate-200 mb-4">
+            <button
+              type="button"
+              onClick={() => handleModeSwitch('login')}
+              className={`pb-2.5 px-1 text-xs font-semibold border-b-2 transition-colors ${
+                authMode === 'login'
+                  ? 'border-[#1D4ED8] text-[#1D4ED8]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Masuk NIP / NIY
+            </button>
+            <button
+              type="button"
+              onClick={() => handleModeSwitch('register')}
+              className={`pb-2.5 px-1 text-xs font-semibold border-b-2 transition-colors ${
+                authMode === 'register'
+                  ? 'border-[#1D4ED8] text-[#1D4ED8]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Aktivasi Akun Baru
+            </button>
           </div>
 
-          {error && (
+          {displayedError && (
             <div
               role="alert"
-              className="mb-5 p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed"
+              className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed"
             >
-              {error}
+              {displayedError}
             </div>
           )}
+
+          <form onSubmit={handleNipSubmit} className="space-y-3.5">
+            <div>
+              <label
+                htmlFor="login-nip"
+                className="block text-xs font-medium text-slate-700 mb-1.5"
+              >
+                NIP / NIY
+              </label>
+              <div className="relative">
+                <IdCard className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="login-nip"
+                  type="text"
+                  autoComplete="username"
+                  required
+                  maxLength={35}
+                  value={nip}
+                  onChange={(e) => setNip(e.target.value)}
+                  placeholder="Contoh: 198501012010011001"
+                  className="w-full pl-9 pr-3.5 py-2.5 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-medium text-slate-700 mb-1.5"
+              >
+                Kata Sandi
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                  required
+                  minLength={6}
+                  maxLength={128}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={
+                    authMode === 'login' ? 'Masukkan kata sandi' : 'Buat kata sandi (min. 6 karakter)'
+                  }
+                  className="w-full pl-9 pr-10 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                  className="p-1.5 text-slate-400 hover:text-slate-600 absolute right-1.5 top-1/2 -translate-y-1/2 rounded"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {authMode === 'register' && (
+              <div>
+                <label
+                  htmlFor="login-password-confirm"
+                  className="block text-xs font-medium text-slate-700 mb-1.5"
+                >
+                  Ulangi Kata Sandi
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="login-password-confirm"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    minLength={6}
+                    maxLength={128}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Ketik ulang kata sandi"
+                    className="w-full pl-9 pr-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+                  />
+                </div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+            >
+              {authMode === 'register' ? (
+                <UserPlus className="w-4 h-4" />
+              ) : (
+                <IdCard className="w-4 h-4" />
+              )}
+              <span>
+                {loading
+                  ? 'Memproses...'
+                  : authMode === 'register'
+                    ? 'Aktifkan Akun NIP / NIY'
+                    : selectedPortal === 'admin'
+                      ? 'Masuk Admin dengan NIP / NIY'
+                      : 'Masuk Guru dengan NIP / NIY'}
+              </span>
+              {!loading && <ArrowRight className="w-4 h-4 opacity-80" />}
+            </button>
+          </form>
+
+          <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
+            {authMode === 'register'
+              ? 'Setelah aktivasi NIP / NIY, Anda akan diminta melengkapi pengajuan akses untuk disetujui Administrator.'
+              : 'Belum pernah membuat kata sandi untuk NIP / NIY Anda? Pilih tab Aktivasi Akun Baru di atas.'}
+          </p>
+
+          <div className="my-5 flex items-center gap-3">
+            <div className="flex-1 h-px bg-slate-200" />
+            <span className="text-[11px] font-medium text-slate-400">atau</span>
+            <div className="flex-1 h-px bg-slate-200" />
+          </div>
 
           <button
             type="button"
             onClick={onGoogleLogin}
             disabled={loading}
-            className="w-full flex items-center justify-center gap-3 py-3 px-5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+            className="w-full flex items-center justify-center gap-3 py-2.5 px-5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
           >
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -254,14 +434,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   ? 'Masuk Admin dengan Google'
                   : 'Masuk Guru dengan Google'}
             </span>
-            {!loading && <ArrowRight className="w-4 h-4 opacity-70" />}
           </button>
 
-          <p className="mt-6 text-xs text-slate-500 leading-relaxed">
-            Seluruh data nilai disimpan aman dan tersinkronisasi melalui database sekolah.
-          </p>
-
-          <footer className="mt-8 pt-6 border-t border-slate-100 space-y-2 text-xs text-slate-500">
+          <footer className="mt-7 pt-5 border-t border-slate-100 space-y-1.5 text-xs text-slate-500">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-400">
               <span>{schoolName}</span>
               <span aria-hidden="true">·</span>
