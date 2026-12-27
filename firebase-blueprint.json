@@ -1,0 +1,908 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Pengguna dengan hak akses administrator penuh pada sistem BukuNilai (tanpa PII email).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID Firebase milik administrator."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama lengkap administrator."
+        },
+        "nip": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "NIP atau jabatan singkat (opsional)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"],
+          "description": "Status keaktifan akun admin."
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID admin pemberi akses atau ID undangan yang diklaim."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pemberian akses (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir (serverTimestamp)."
+        }
+      },
+      "required": ["userId", "fullName", "nip", "status", "grantedBy", "createdAt", "updatedAt"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Profil guru pengajar yang telah disetujui admin (tanpa PII email).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID Firebase milik guru."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama lengkap guru pengajar."
+        },
+        "nip": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Nomor Induk Pegawai (opsional)."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Mata pelajaran utama yang diampu."
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Kelas binaan atau kelas utama."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"],
+          "description": "Status keaktifan akun guru."
+        },
+        "approvedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID admin yang menyetujui."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu dibuat (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu diperbarui (serverTimestamp)."
+        }
+      },
+      "required": ["userId", "fullName", "nip", "subject", "className", "status", "approvedBy", "createdAt", "updatedAt"]
+    },
+    "TeacherRequest": {
+      "title": "TeacherRequest",
+      "description": "Permintaan akses guru yang berisi email terverifikasi (PII terisolasi, hanya pemilik dan admin).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID Firebase pemohon."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120,
+          "description": "Email Google terverifikasi milik pemohon."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama lengkap pemohon."
+        },
+        "nip": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "NIP opsional."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Mata pelajaran yang diajukan."
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Kelas yang diampu."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Status pengajuan akses."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pengajuan (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan status (serverTimestamp)."
+        }
+      },
+      "required": ["userId", "email", "fullName", "nip", "subject", "className", "status", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Data pokok siswa yang terdaftar pada sistem penilaian.",
+      "type": "object",
+      "properties": {
+        "nis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "pattern": "^[a-zA-Z0-9\\-]+$",
+          "description": "Nomor Induk Siswa."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama lengkap siswa."
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Nama kelas siswa, misalnya X-A."
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["L", "P"],
+          "description": "Jenis kelamin (L atau P)."
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pembuat data."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu dibuat (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu diperbarui (serverTimestamp)."
+        }
+      },
+      "required": ["nis", "name", "className", "gender", "createdBy", "createdAt", "updatedAt"]
+    },
+    "GradeRecord": {
+      "title": "GradeRecord",
+      "description": "Struktur nilai siswa per mata pelajaran, semester, dan tahun ajaran.",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referensi ID dokumen siswa di /students."
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama siswa untuk tampilan tabel cepat."
+        },
+        "studentNis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "pattern": "^[a-zA-Z0-9\\-]+$",
+          "description": "NIS siswa."
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Kelas siswa."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nama mata pelajaran."
+        },
+        "semester": {
+          "type": "string",
+          "enum": ["Ganjil", "Genap"],
+          "description": "Semester penilaian."
+        },
+        "academicYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 15,
+          "pattern": "^[0-9]{4}/[0-9]{4}$",
+          "description": "Tahun ajaran, misalnya 2026/2027."
+        },
+        "tugas": {
+          "type": "number",
+          "description": "Nilai Tugas (0 - 100)."
+        },
+        "ulanganHarian": {
+          "type": "number",
+          "description": "Nilai Ulangan Harian (0 - 100)."
+        },
+        "mid": {
+          "type": "number",
+          "description": "Nilai Mid / UTS (0 - 100)."
+        },
+        "asesmen": {
+          "type": "number",
+          "description": "Nilai Asesmen / UAS (0 - 100)."
+        },
+        "jumlah": {
+          "type": "number",
+          "description": "Jumlah total keempat komponen nilai (0 - 400)."
+        },
+        "rataRata": {
+          "type": "number",
+          "description": "Nilai rata-rata atau nilai akhir berbobot (0 - 100)."
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pembuat entri nilai."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pengubah terakhir."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu dibuat (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu diperbarui (serverTimestamp)."
+        }
+      },
+      "required": [
+        "studentId",
+        "studentName",
+        "studentNis",
+        "className",
+        "subject",
+        "semester",
+        "academicYear",
+        "tugas",
+        "ulanganHarian",
+        "mid",
+        "asesmen",
+        "jumlah",
+        "rataRata",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GradingSettings": {
+      "title": "GradingSettings",
+      "description": "Konfigurasi sekolah, KKM, tahun ajaran, dan bobot komponen nilai.",
+      "type": "object",
+      "properties": {
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama satuan pendidikan."
+        },
+        "academicYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 15,
+          "pattern": "^[0-9]{4}/[0-9]{4}$",
+          "description": "Tahun ajaran aktif."
+        },
+        "semester": {
+          "type": "string",
+          "enum": ["Ganjil", "Genap"],
+          "description": "Semester aktif."
+        },
+        "schoolLogoUrl": {
+          "type": "string",
+          "maxLength": 80000,
+          "description": "Logo sekolah berupa URL https:// atau data URL PNG/JPEG/WebP yang dikompresi (opsional)."
+        },
+        "footerText": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Teks footer yang ditampilkan pada halaman login dan bagian bawah aplikasi."
+        },
+        "kkm": {
+          "type": "number",
+          "description": "Kriteria Ketuntasan Minimal (0 - 100)."
+        },
+        "useWeights": {
+          "type": "boolean",
+          "description": "Apakah rata-rata menggunakan bobot kustom."
+        },
+        "weightTugas": {
+          "type": "number",
+          "description": "Persentase bobot Tugas (0 - 100)."
+        },
+        "weightUH": {
+          "type": "number",
+          "description": "Persentase bobot Ulangan Harian (0 - 100)."
+        },
+        "weightMid": {
+          "type": "number",
+          "description": "Persentase bobot Mid (0 - 100)."
+        },
+        "weightAsesmen": {
+          "type": "number",
+          "description": "Persentase bobot Asesmen (0 - 100)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID admin yang terakhir memperbarui pengaturan."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu diperbarui (serverTimestamp)."
+        }
+      },
+      "required": [
+        "schoolName",
+        "academicYear",
+        "semester",
+        "schoolLogoUrl",
+        "footerText",
+        "kkm",
+        "useWeights",
+        "weightTugas",
+        "weightUH",
+        "weightMid",
+        "weightAsesmen",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "PublicBranding": {
+      "title": "PublicBranding",
+      "description": "Konfigurasi tampilan publik non-PII untuk halaman login (nama sekolah, periode, logo, dan footer).",
+      "type": "object",
+      "properties": {
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama satuan pendidikan."
+        },
+        "academicYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 15,
+          "pattern": "^[0-9]{4}/[0-9]{4}$",
+          "description": "Tahun ajaran aktif."
+        },
+        "semester": {
+          "type": "string",
+          "enum": ["Ganjil", "Genap"],
+          "description": "Semester aktif."
+        },
+        "schoolLogoUrl": {
+          "type": "string",
+          "maxLength": 80000,
+          "description": "Logo sekolah berupa URL https:// atau data URL PNG/JPEG/WebP yang dikompresi (opsional)."
+        },
+        "footerText": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Teks footer pada halaman login."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID admin yang terakhir memperbarui branding."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu diperbarui (serverTimestamp)."
+        }
+      },
+      "required": [
+        "schoolName",
+        "academicYear",
+        "semester",
+        "schoolLogoUrl",
+        "footerText",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "ClassRoom": {
+      "title": "ClassRoom",
+      "description": "Daftar rombongan belajar / kelas yang dikelola pada menu Data Siswa.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Nama kelas, misalnya X-A atau XI-IPA-1."
+        },
+        "homeroom": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Nama wali kelas (opsional)."
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pembuat data kelas."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu dibuat (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu diperbarui (serverTimestamp)."
+        }
+      },
+      "required": ["name", "homeroom", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AdminInvite": {
+      "title": "AdminInvite",
+      "description": "Akun admin yang ditambahkan oleh Admin melalui email Google sebelum login pertama (PII terisolasi).",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120,
+          "description": "Email Google huruf kecil milik admin yang didaftarkan."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama lengkap admin."
+        },
+        "nip": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "NIP atau jabatan (opsional)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "claimed", "inactive"],
+          "description": "Status undangan akun admin."
+        },
+        "claimedUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID Firebase setelah diklaim saat login."
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID admin pembuat."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu dibuat (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu diperbarui (serverTimestamp)."
+        }
+      },
+      "required": ["email", "fullName", "nip", "status", "claimedUid", "createdBy", "createdAt", "updatedAt"]
+    },
+    "TeacherInvite": {
+      "title": "TeacherInvite",
+      "description": "Akun guru yang ditambahkan oleh Admin melalui email Google sebelum login pertama (PII terisolasi).",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120,
+          "description": "Email Google huruf kecil milik guru yang didaftarkan."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama lengkap guru."
+        },
+        "nip": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "NIP opsional."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Mata pelajaran utama."
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Kelas utama."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "claimed", "inactive"],
+          "description": "Status undangan akun guru."
+        },
+        "claimedUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID Firebase setelah diklaim saat login."
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID admin pembuat."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu dibuat (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu diperbarui (serverTimestamp)."
+        }
+      },
+      "required": ["email", "fullName", "nip", "subject", "className", "status", "claimedUid", "createdBy", "createdAt", "updatedAt"]
+    },
+    "TeacherJournal": {
+      "title": "TeacherJournal",
+      "description": "Catatan jurnal guru: Tanggal, Kelas, Mapel, Topik Pembelajaran, Aktivitas Pembelajaran, Refleksi, dan Tindak Lanjut (tanpa PII email).",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Tanggal pembelajaran (YYYY-MM-DD)."
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Kelas yang diajar."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Mata pelajaran (Mapel)."
+        },
+        "semester": {
+          "type": "string",
+          "enum": ["Ganjil", "Genap"],
+          "description": "Semester aktif saat pembelajaran."
+        },
+        "academicYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 15,
+          "pattern": "^[0-9]{4}/[0-9]{4}$",
+          "description": "Tahun ajaran."
+        },
+        "teacherName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama guru pengajar."
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Topik pembelajaran."
+        },
+        "activities": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1000,
+          "description": "Aktivitas pembelajaran."
+        },
+        "reflection": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Refleksi pembelajaran."
+        },
+        "followUp": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Tindak lanjut pembelajaran."
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pembuat jurnal."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pengubah terakhir."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu dibuat (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu diperbarui (serverTimestamp)."
+        }
+      },
+      "required": [
+        "date",
+        "className",
+        "subject",
+        "semester",
+        "academicYear",
+        "teacherName",
+        "topic",
+        "activities",
+        "reflection",
+        "followUp",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Daftar mata pelajaran (Mapel) yang dikelola dari menu Data Siswa.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nama mata pelajaran, misalnya Matematika atau Bahasa Indonesia."
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Kode atau singkatan mata pelajaran (opsional), misalnya MTK."
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pembuat data mapel."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu dibuat (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu diperbarui (serverTimestamp)."
+        }
+      },
+      "required": ["name", "code", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Presensi harian siswa (Hadir, Izin, Sakit, Alpa) per tanggal dan kelas.",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID dokumen siswa pada koleksi students."
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama lengkap siswa."
+        },
+        "studentNis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "pattern": "^[a-zA-Z0-9\\-]+$",
+          "description": "Nomor Induk Siswa (NIS)."
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Kelas siswa."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Tanggal presensi (YYYY-MM-DD)."
+        },
+        "semester": {
+          "type": "string",
+          "enum": ["Ganjil", "Genap"],
+          "description": "Semester aktif."
+        },
+        "academicYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 15,
+          "pattern": "^[0-9]{4}/[0-9]{4}$",
+          "description": "Tahun ajaran."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["H", "I", "S", "A"],
+          "description": "Status kehadiran: H (Hadir), I (Izin), S (Sakit), A (Alpa)."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Keterangan presensi (opsional)."
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID staf pembuat presensi."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID staf pengubah terakhir."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu dibuat (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu diperbarui (serverTimestamp)."
+        }
+      },
+      "required": [
+        "studentId",
+        "studentName",
+        "studentNis",
+        "className",
+        "date",
+        "semester",
+        "academicYear",
+        "status",
+        "note",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Daftar administrator sistem BukuNilai."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Daftar guru aktif/nonaktif yang disetujui administrator."
+    },
+    "/teacherRequests/{userId}": {
+      "schema": { "$ref": "#/entities/TeacherRequest" },
+      "description": "Pengajuan akses guru dengan email terverifikasi (terisolasi per pemilik/admin)."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Data induk siswa yang dapat dibaca dan dikelola guru aktif dan admin."
+    },
+    "/grades/{gradeId}": {
+      "schema": { "$ref": "#/entities/GradeRecord" },
+      "description": "Rekam nilai Tugas, Ulangan Harian, Mid, Asesmen, Jumlah, dan Rata-rata siswa."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/GradingSettings" },
+      "description": "Pengaturan global KKM, semester, tahun ajaran, dan bobot penilaian."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/ClassRoom" },
+      "description": "Daftar kelas yang dapat ditambah, diubah, dan dihapus dari menu Data Siswa."
+    },
+    "/adminInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/AdminInvite" },
+      "description": "Daftar akun admin yang diundang berdasarkan email Google (PII terisolasi)."
+    },
+    "/teacherInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/TeacherInvite" },
+      "description": "Daftar akun guru yang diundang berdasarkan email Google (PII terisolasi)."
+    },
+    "/publicConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PublicBranding" },
+      "description": "Konfigurasi publik non-PII (branding login: nama sekolah, tahun ajaran, semester, logo, dan footer)."
+    },
+    "/journals/{journalId}": {
+      "schema": { "$ref": "#/entities/TeacherJournal" },
+      "description": "Jurnal mengajar harian guru yang dapat dikelola oleh guru pemilik dan administrator."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Daftar mata pelajaran (Mapel) yang dapat ditambah, diubah, dan dihapus dari menu Data Siswa."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/Attendance" },
+      "description": "Catatan presensi harian siswa (Hadir, Izin, Sakit, Alpa) yang dikelola guru aktif dan administrator."
+    }
+  }
+}

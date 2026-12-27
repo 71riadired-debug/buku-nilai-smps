@@ -1,0 +1,6 @@
+{
+  "name": "BukuNilai",
+  "description": "Sistem struktur dan manajemen nilai siswa dengan Dashboard, login Admin dan Guru, serta komponen nilai Tugas, Ulangan Harian, Mid, Asesmen, Jumlah, dan Rata-rata.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
